@@ -1,0 +1,14 @@
+Netra One is an offline, on-device voice assistant by Prayagi Store and Services. Tap the mic and speak, or type. It answers from real phone readings and says "Unavailable" when the phone cannot report something.
+
+What it does today (rolling beta):
+- Answers about battery level, temperature and rough time left, volume and brightness
+- Phone commands (call, alarm, open app, search, SMS) are read back first and run only after you say "haan"
+- Optional hands-free listening after the wake name "Netra One" or "Netra", with a notification that has a Stop button
+- Family Bridge: sends a confirmed command as an on-device broadcast to other Netra family apps, and says honestly if the app has no receiver yet
+
+Privacy:
+- No account, no server, no ads, no analytics
+- The only permissions are the microphone, notifications and the foreground service for listening. There is no internet permission
+- Speech recognition is offline where the phone supports it. Otherwise it shows Unavailable unless you opt in to online voice
+
+This is a beta. Free to use. Source code is under AGPL-3.0.

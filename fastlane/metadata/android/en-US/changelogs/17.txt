@@ -1,0 +1,1 @@
+Beta build. Voice answers about battery, volume and brightness; confirmed phone commands; Family Bridge to other Netra apps. No internet permission.
