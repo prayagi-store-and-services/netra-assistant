@@ -1,7 +1,7 @@
 # Security policy
 
 ## Supported versions
-Only the latest pre-release (currently 0.7.1-beta.1) is supported. Older betas get no fixes.
+Only the latest pre-release (currently 0.8.0-beta.1) is supported. Older betas get no fixes.
 
 ## Reporting a vulnerability
 Use the Security tab of this repository (private vulnerability reporting) if it is shown. If it is not, open an issue that says only that you have a security report and no details, and the maintainer will arrange a private channel. Please do not post exploit details publicly.

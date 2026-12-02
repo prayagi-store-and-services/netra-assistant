@@ -42,7 +42,7 @@ object Responder {
     }
 
     fun unknown(p: Persona): String =
-        "Maaf kijiye, abhi main sirf battery, volume aur brightness samajhta hoon."
+        "Maaf kijiye, ise main abhi nahi samajh paayi."
 
     fun tempText(p: Persona, r: Result<BatteryTemp>): String = when (r) {
         is Result.Value -> "Battery ka temperature ${"%.1f".format(r.v.celsius)} C hai."
@@ -58,8 +58,8 @@ object Responder {
     }
 
     fun greeting(p: Persona): String =
-        "Namaste! Main aapki kya madad kar sakta hoon? Battery/volume poochhiye ya command dijiye: call, alarm, app kholo, search, SMS."
+        "Namaste! Main aapki kya madad kar sakti hoon? Battery/volume poochhiye ya command dijiye: call, alarm, app kholo, search, SMS."
 
     fun help(p: Persona): String =
-        "Main bata sakta hoon: battery level, temperature, battery kitne ghante chalegi, volume (badhana/ghatana), aur brightness. Aur commands: call karo, alarm lagao, app kholo, search karo, SMS likho - har command pehle aapki haan maangega."
+        "Main bata sakti hoon: battery level, temperature, battery kitne ghante chalegi, volume (badhana/ghatana), aur brightness. Aur commands: call karo, alarm lagao, app kholo, search karo, SMS likho - har command pehle aapki haan maangega."
 }

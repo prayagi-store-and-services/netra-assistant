@@ -12,10 +12,8 @@ import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.ServiceCompat
 import com.prayagi.netraassistant.MainActivity
-import com.prayagi.netraassistant.actions.DeviceActions
+import com.prayagi.netraassistant.assistant.Reasoner
 import com.prayagi.netraassistant.actions.Result
-import com.prayagi.netraassistant.assistant.IntentParser
-import com.prayagi.netraassistant.assistant.Responder
 import com.prayagi.netraassistant.assistant.VoiceCommand
 import com.prayagi.netraassistant.commands.ActionLog
 import com.prayagi.netraassistant.commands.CommandExecutor
@@ -63,7 +61,7 @@ class HandsFreeService : Service() {
             .build()
         ServiceCompat.startForeground(this, 7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
 
-        val device = DeviceActions(applicationContext)
+        val reasoner = Reasoner(applicationContext)
         val executor = CommandExecutor(applicationContext)
         val e = VoiceEngine(applicationContext)
         engine = e
@@ -126,8 +124,8 @@ class HandsFreeService : Service() {
                 ask("${cmd.describe()}. Chalayen? Haan ya nahi boliye.")
                 return
             }
-            val reply = Responder.respondAll(persona, IntentParser.parseAll(q), device)
-            ask(reply)
+            HandsFree.state = HandsFree.State.ACTING
+            reasoner.answer(q) { reply -> if (!stopped) ask(reply) }
         }
 
         e.onResult = { raw ->

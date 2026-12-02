@@ -43,6 +43,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.prayagi.netraassistant.actions.DeviceActions
 import com.prayagi.netraassistant.actions.Result
+import com.prayagi.netraassistant.ai.AiSettings
+import com.prayagi.netraassistant.ai.SecureStore
+import com.prayagi.netraassistant.assistant.Reasoner
+import com.prayagi.netraassistant.memory.MemoryStore
 import com.prayagi.netraassistant.assistant.IntentParser
 import com.prayagi.netraassistant.assistant.Persona
 import com.prayagi.netraassistant.assistant.Responder
@@ -70,9 +74,9 @@ private fun ringColor(s: HandsFree.State): Color = when (s) {
 
 private fun ringText(s: HandsFree.State): String = when (s) {
     HandsFree.State.OFF -> "Mic band hai"
-    HandsFree.State.LISTENING -> "Sun raha hoon - \"Netra One\" boliye"
+    HandsFree.State.LISTENING -> "Sun rahi hoon - \"Netra One\" boliye"
     HandsFree.State.HEARD -> "Sun liya"
-    HandsFree.State.ACTING -> "Kaam kar raha hoon"
+    HandsFree.State.ACTING -> "Kaam kar rahi hoon"
     HandsFree.State.DONE -> "Ho gaya"
     HandsFree.State.ERROR -> "Voice Unavailable"
 }
@@ -105,6 +109,7 @@ fun HomeScreen() {
     val prefs = remember { HandsFreePrefs(ctx) }
     DisposableEffect(Unit) { onDispose { engine.shutdown() } }
     val persona = Persona.NETRA_ONE
+    val reasoner = remember { Reasoner(ctx.applicationContext) }
     var input by remember { mutableStateOf("") }
     var speakReplies by remember { mutableStateOf(true) }
     var keepListening by remember { mutableStateOf(true) }
@@ -168,9 +173,10 @@ fun HomeScreen() {
             speakThen(line)
             return
         }
-        val reply = Responder.respondAll(p, IntentParser.parseAll(q), device)
-        log.add(Msg(false, reply))
-        speakThen(reply)
+        reasoner.answer(q) { line ->
+            log.add(Msg(false, line))
+            speakThen(line)
+        }
     }
     SideEffect { engine.onResult = { handle(it) } }
 
@@ -344,7 +350,7 @@ fun PermissionsScreen() {
         Text("Volume: uses the media volume controls. Why: to read or step volume.")
         Text("Brightness: read-only. Why: to report current brightness. Changing it needs a Settings permission that is not requested yet (Unavailable).")
         Text("Alarms (SET_ALARM): lets the clock app set an alarm you dictate. Granted at install, no prompt.")
-        Text("Not requested: internet, contacts, location, storage, accessibility.")
+        Text("Internet: used only to send your question to Gemini (text only, personal numbers masked) when the answer is not on the phone. Not requested: contacts, location, storage, accessibility.")
     }
 }
 
@@ -353,12 +359,41 @@ fun PrivacyScreen() {
     Text("Privacy", fontSize = 18.sp)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Voice is turned into text on this phone when the phone supports offline recognition. If it does not, voice shows Unavailable.")
-        Text("Online voice is OFF unless you allow it in the dialog. If allowed, what you say is sent as audio by the phone's speech service to Google's servers. This app itself has no internet permission and sends nothing.")
+        Text("Online voice is OFF unless you allow it in the dialog. If allowed, what you say is sent as audio by the phone's speech service to Google's servers. Separately, when a question is not about battery, volume or a command, the text of that question (with phone numbers, Aadhaar, PAN, email and long numbers masked) and your last few messages go to Google Gemini, using the key you saved. On the free Gemini tier Google may use this text to improve its products, so do not say private things to it.")
         Text("Hands-free listens continuously while it is on, but only speech that starts with \"Netra One\" or \"Netra\" is acted on (plus a bare haan/nahi while a command confirmation waits). Everything else is discarded by the recognizer and never saved.")
         Text("Spoken replies use the phone's text-to-speech engine. Other music or videos pause while the assistant speaks.")
         Text("Messages are not saved after you close the app in this beta. Your hands-free on/off choice is the only setting kept on the phone.")
-        Text("Commands (call, alarm, open app, search, SMS, Netra family bridge) run only after you confirm. Phone commands open the phone's own apps; a bridge command goes as an on-device broadcast only to the Netra family app you named, and that app then does its own work. Netra One has no internet permission and sends nothing online.")
+        Text("Commands (call, alarm, open app, search, SMS, Netra family bridge) run only after you confirm. Phone commands open the phone's own apps; a bridge command goes as an on-device broadcast only to the Netra family app you named, and that app then does its own work. Commands themselves send nothing online.")
         Text("The command log lives only until you close the app.")
-        Text("Any future cloud or AI step that sends data will show exactly what is sent and where, and will need your explicit opt-in.")
+        Text("Things you ask Netra One to remember are stored encrypted on this phone (50 at most). Say "sab bhool jao" to delete all. They are included, masked, in what is sent to Gemini. The Gemini key is stored encrypted in the phone keystore, never in the app file.")
     }
+}
+
+
+@Composable
+fun BrainScreen() {
+    val ctx = LocalContext.current
+    val secure = remember { SecureStore(ctx.applicationContext) }
+    val settings = remember { AiSettings(secure) }
+    val memory = remember { MemoryStore(secure) }
+    var keyInput by remember { mutableStateOf("") }
+    var saved by remember { mutableStateOf(settings.key() != null) }
+    var facts by remember { mutableStateOf(memory.facts()) }
+    Text("Brain (Gemini) and memory", fontSize = 18.sp)
+    Text(if (saved) "Gemini key: saved on this phone (encrypted)." else "Gemini key: not set. Without it Netra One answers only battery, volume and commands.")
+    OutlinedTextField(
+        value = keyInput, onValueChange = { keyInput = it },
+        label = { Text("Paste Gemini API key") }, singleLine = true,
+        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+        modifier = Modifier.fillMaxWidth()
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { settings.setKey(keyInput); keyInput = ""; saved = settings.key() != null }, enabled = keyInput.isNotBlank()) { Text("Save key") }
+        OutlinedButton(onClick = { settings.setKey(""); saved = false }, enabled = saved) { Text("Remove key") }
+    }
+    Text("Model: ${settings.model()} (free tier has daily limits).", fontSize = 12.sp)
+    Text("Memory (${facts.size})", fontSize = 16.sp)
+    if (facts.isEmpty()) Text("Nothing remembered yet. Say: Netra One, yaad rakho ...")
+    facts.forEach { Text("- $it", fontSize = 13.sp) }
+    OutlinedButton(onClick = { memory.clear(); facts = memory.facts() }, enabled = facts.isNotEmpty()) { Text("Delete all memory") }
 }
