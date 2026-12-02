@@ -229,11 +229,11 @@ fun HomeScreen() {
                 Text(
                     "Offline voice is Unavailable on this phone.\n\n" +
                         "If you allow online voice, the audio of what you say is sent by this phone's speech service to Google's servers to turn it into text. " +
-                        "This app itself has no internet access and stores no audio. This choice lasts until you close the app."
+                        "This app stores no audio. Your choice is remembered; you can switch it off in the Brain tab."
                 )
             },
             confirmButton = {
-                TextButton(onClick = { showOptIn = false; engine.onlineOptIn = true; engine.startListening() }) { Text("Allow online voice") }
+                TextButton(onClick = { showOptIn = false; prefs.setOnlineVoice(true); engine.onlineOptIn = true; prefs.setEnabled(true); startHandsFree() }) { Text("Allow online voice") }
             },
             dismissButton = { TextButton(onClick = { showOptIn = false }) { Text("Keep it off") } }
         )
@@ -242,6 +242,13 @@ fun HomeScreen() {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         StatusRing(ring) { onRingTap() }
         Text(ringText(ring), fontSize = 16.sp)
+        if (!HandsFree.running && !engine.canListen()) {
+            Text(
+                if (hasMic) "Voice: is phone par offline voice nahi hai. Ring dabaiye aur online voice allow kijiye, ya neeche type kijiye."
+                else "Voice: pehle microphone permission dijiye (ring dabaiye), ya neeche type kijiye.",
+                fontSize = 13.sp
+            )
+        }
         Text(
             if (HandsFree.running) HandsFree.transcript.ifBlank { HandsFree.lastStatus } else engine.status,
             fontSize = 13.sp
@@ -329,6 +336,13 @@ fun HomeScreen() {
 
 @Composable
 fun LogScreen() {
+    val lctx = LocalContext.current
+    var crash by remember { mutableStateOf(com.prayagi.netraassistant.CrashLog.read(lctx)) }
+    crash?.let {
+        Text("Last crash (saved on this phone only):", fontSize = 14.sp)
+        Text(it.take(1500), fontSize = 11.sp)
+        OutlinedButton(onClick = { com.prayagi.netraassistant.CrashLog.clear(lctx); crash = null }) { Text("Clear crash log") }
+    }
     Text("Command Log", fontSize = 18.sp)
     if (ActionLog.entries.isEmpty()) {
         Text("Abhi tak koi command nahi chala. Commands: call, alarm, app kholo, search, SMS, Netra family bridge - har ek pehle aapki haan maangega.")
@@ -390,6 +404,12 @@ fun BrainScreen() {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { settings.setKey(keyInput); keyInput = ""; saved = settings.key() != null }, enabled = keyInput.isNotBlank()) { Text("Save key") }
         OutlinedButton(onClick = { settings.setKey(""); saved = false }, enabled = saved) { Text("Remove key") }
+    }
+    val vprefs = remember { com.prayagi.netraassistant.voice.HandsFreePrefs(ctx) }
+    var online by remember { mutableStateOf(vprefs.onlineVoice()) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("Online voice (audio goes to Google speech)", fontSize = 13.sp)
+        Switch(checked = online, onCheckedChange = { online = it; vprefs.setOnlineVoice(it) })
     }
     Text("Model: ${settings.model()} (free tier has daily limits).", fontSize = 12.sp)
     Text("Memory (${facts.size})", fontSize = 16.sp)

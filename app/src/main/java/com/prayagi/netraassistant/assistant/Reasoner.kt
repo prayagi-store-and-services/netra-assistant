@@ -26,6 +26,10 @@ class Reasoner(context: Context) {
     private val main = Handler(Looper.getMainLooper())
 
     fun answer(q: String, done: (String) -> Unit) {
+        try { answerUnsafe(q, done) } catch (e: Exception) { done("Is jawab mein gadbad hui, dobara boliye.") }
+    }
+
+    private fun answerUnsafe(q: String, done: (String) -> Unit) {
         when (val mc = MemoryCommand.parse(q)) {
             is MemoryCommand.Remember -> {
                 done(if (memory.add(mc.fact)) "Theek hai, yaad rakh liya: ${mc.fact}" else "Yeh yaad nahi rakh paayi.")

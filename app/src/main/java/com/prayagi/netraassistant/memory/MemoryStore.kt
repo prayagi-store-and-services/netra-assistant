@@ -11,8 +11,7 @@ class MemoryStore(private val store: SecureStore) {
         val f = fact.trim().replace(SEP, " ")
         if (f.isEmpty()) return false
         val list = (facts() + f.take(MAX_FACT)).takeLast(MAX_FACTS)
-        store.put(KEY, list.joinToString(SEP))
-        return true
+        return try { store.put(KEY, list.joinToString(SEP)); true } catch (e: Exception) { false }
     }
 
     fun clear() = store.remove(KEY)

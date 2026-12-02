@@ -15,7 +15,14 @@ class HandsFreePrefs(ctx: Context) {
         prefs.edit().putBoolean(KEY, on).apply()
     }
 
+    fun onlineVoice(): Boolean = prefs.getBoolean(ONLINE, false)
+
+    fun setOnlineVoice(on: Boolean) {
+        prefs.edit().putBoolean(ONLINE, on).apply()
+    }
+
     companion object {
+        private const val ONLINE = "online_voice_allowed"
         private const val KEY = "handsfree_enabled"
     }
 }

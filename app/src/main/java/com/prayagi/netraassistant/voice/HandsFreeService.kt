@@ -35,6 +35,11 @@ class HandsFreeService : Service() {
     private var stopped = false
     private var pending: PhoneCommand? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        com.prayagi.netraassistant.CrashLog.install(this)
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

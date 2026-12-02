@@ -29,7 +29,7 @@ class VoiceEngine(private val app: Context) {
     var listening by mutableStateOf(false)
     var speaking by mutableStateOf(false)
     var hindi by mutableStateOf(false)
-    var onlineOptIn by mutableStateOf(false)
+    var onlineOptIn by mutableStateOf(HandsFreePrefs(app).onlineVoice())
     var ttsReady by mutableStateOf(false)
     var hindiTts by mutableStateOf(false)
 
