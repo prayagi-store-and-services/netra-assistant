@@ -365,7 +365,7 @@ fun PrivacyScreen() {
         Text("Messages are not saved after you close the app in this beta. Your hands-free on/off choice is the only setting kept on the phone.")
         Text("Commands (call, alarm, open app, search, SMS, Netra family bridge) run only after you confirm. Phone commands open the phone's own apps; a bridge command goes as an on-device broadcast only to the Netra family app you named, and that app then does its own work. Commands themselves send nothing online.")
         Text("The command log lives only until you close the app.")
-        Text("Things you ask Netra One to remember are stored encrypted on this phone (50 at most). Say "sab bhool jao" to delete all. They are included, masked, in what is sent to Gemini. The Gemini key is stored encrypted in the phone keystore, never in the app file.")
+        Text("Things you ask Netra One to remember are stored encrypted on this phone (50 at most). Say sab bhool jao to delete all. They are included, masked, in what is sent to Gemini. The Gemini key is stored encrypted in the phone keystore, never in the app file.")
     }
 }
 
