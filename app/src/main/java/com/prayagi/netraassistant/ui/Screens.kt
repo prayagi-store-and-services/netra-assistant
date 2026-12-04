@@ -207,6 +207,8 @@ fun HomeScreen() {
         HandsFree.running -> HandsFree.state
         engine.speaking -> HandsFree.State.ACTING
         engine.listening -> HandsFree.State.LISTENING
+        // Service died on an error: show it red instead of a plain "Mic band hai".
+        HandsFree.state == HandsFree.State.ERROR -> HandsFree.State.ERROR
         else -> HandsFree.State.OFF
     }
 
@@ -215,9 +217,23 @@ fun HomeScreen() {
             HandsFree.running -> ctx.startService(Intent(ctx, HandsFreeService::class.java).setAction(HandsFreeService.ACTION_STOP)).also { prefs.setEnabled(false) }
             !hasMic -> micLauncher.launch(Manifest.permission.RECORD_AUDIO)
             engine.listening -> engine.stopListening()
+            // After a service error, a tap retries hands-free (or offers online voice).
+            HandsFree.state == HandsFree.State.ERROR && engine.canListen() -> { HandsFree.state = HandsFree.State.OFF; startHandsFree() }
+            HandsFree.state == HandsFree.State.ERROR && engine.onlineAvailable() -> { HandsFree.state = HandsFree.State.OFF; showOptIn = true }
             engine.canListen() -> engine.startListening()
             engine.onlineAvailable() -> showOptIn = true
             else -> engine.status = "Voice: Unavailable (is phone par speech recognizer nahi). Type instead."
+        }
+    }
+
+    // Auto-offer online voice ONCE when the mic cannot start any other way: hands-free could not
+    // start, or the service died with an error, while an online recognizer exists and the user
+    // never answered the dialog. The dialog itself stays the explicit opt-in (his tap, his rule).
+    LaunchedEffect(hasMic, HandsFree.state) {
+        val micCannotStart = !engine.canListen() || HandsFree.state == HandsFree.State.ERROR
+        if (hasMic && micCannotStart && !HandsFree.running && engine.onlineAvailable() && !prefs.onlineVoice() && !prefs.optInAsked()) {
+            prefs.setOptInAsked(true)
+            showOptIn = true
         }
     }
 
@@ -227,7 +243,7 @@ fun HomeScreen() {
             title = { Text("Use online voice?") },
             text = {
                 Text(
-                    "Offline voice is Unavailable on this phone.\n\n" +
+                    "Offline voice is Unavailable or failing on this phone.\n\n" +
                         "If you allow online voice, the audio of what you say is sent by this phone's speech service to Google's servers to turn it into text. " +
                         "This app stores no audio. Your choice is remembered; you can switch it off in the Brain tab."
                 )
@@ -250,7 +266,9 @@ fun HomeScreen() {
             )
         }
         Text(
-            if (HandsFree.running) HandsFree.transcript.ifBlank { HandsFree.lastStatus } else engine.status,
+            if (HandsFree.running) HandsFree.transcript.ifBlank { HandsFree.lastStatus }
+            else if (HandsFree.state == HandsFree.State.ERROR) HandsFree.lastStatus
+            else engine.status,
             fontSize = 13.sp
         )
     }

@@ -33,6 +33,11 @@ class VoiceEngine(private val app: Context) {
     var ttsReady by mutableStateOf(false)
     var hindiTts by mutableStateOf(false)
 
+    /** Last SpeechRecognizer error code, -1 when the last attempt had none. */
+    var lastRecognizerError by mutableStateOf(-1)
+    /** True after the offline recognizer failed: use the online one (only if opted in). */
+    var preferOnline = false
+
     /** Called on the main thread with the recognized text. */
     var onResult: (String) -> Unit = {}
     /** Called on the main thread when the failure is not worth retrying automatically. */
@@ -60,14 +65,15 @@ class VoiceEngine(private val app: Context) {
     fun onlineAvailable(): Boolean = SpeechRecognizer.isRecognitionAvailable(app)
 
     /** True when listening can start without asking the user anything more. */
-    fun canListen(): Boolean = offlineAvailable() || (onlineOptIn && onlineAvailable())
+    fun canListen(): Boolean = (offlineAvailable() && !preferOnline) || (onlineOptIn && onlineAvailable())
 
     fun startListening() {
         if (listening) return
         stopSpeaking()
         destroyRecognizer()
+        val useOffline = offlineAvailable() && !preferOnline
         val r: SpeechRecognizer = when {
-            offlineAvailable() -> SpeechRecognizer.createOnDeviceSpeechRecognizer(app)
+            useOffline -> SpeechRecognizer.createOnDeviceSpeechRecognizer(app)
             onlineOptIn && onlineAvailable() -> SpeechRecognizer.createSpeechRecognizer(app)
             else -> {
                 status = "Offline voice: Unavailable on this phone. You can opt in to online voice, or type instead."
@@ -83,8 +89,9 @@ class VoiceEngine(private val app: Context) {
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, !onlineOptIn || offlineAvailable())
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-        status = "Listening (${if (offlineAvailable()) "on this phone" else "online, opted in"}, ${if (hindi) "Hindi" else "English"})..."
+        status = "Listening (${if (useOffline) "on this phone" else "online, opted in"}, ${if (hindi) "Hindi" else "English"})..."
         listening = true
+        lastRecognizerError = -1
         r.startListening(i)
     }
 
@@ -114,6 +121,7 @@ class VoiceEngine(private val app: Context) {
         }
         override fun onError(error: Int) {
             listening = false
+            lastRecognizerError = error
             status = when (error) {
                 SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Did not hear anything. Tap the mic."
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission is off. Allow it in the Permissions tab."
