@@ -29,7 +29,7 @@ import java.util.Locale
 @Composable
 fun AppShell() {
     var tab by remember { mutableStateOf(0) }
-    val titles = listOf("Home", "Log", "Permissions", "Privacy")
+    val titles = listOf("Home", "Brain", "Log", "Permissions", "Privacy")
     Scaffold(
         topBar = {
             Column {
@@ -55,8 +55,9 @@ fun AppShell() {
         ) {
             when (tab) {
                 0 -> HomeScreen()
-                1 -> LogScreen()
-                2 -> PermissionsScreen()
+                1 -> BrainScreen()
+                2 -> LogScreen()
+                3 -> PermissionsScreen()
                 else -> PrivacyScreen()
             }
         }

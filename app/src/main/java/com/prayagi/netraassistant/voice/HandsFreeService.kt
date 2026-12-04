@@ -10,12 +10,11 @@ import android.content.pm.ServiceInfo
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.speech.SpeechRecognizer
 import androidx.core.app.ServiceCompat
 import com.prayagi.netraassistant.MainActivity
-import com.prayagi.netraassistant.actions.DeviceActions
+import com.prayagi.netraassistant.assistant.Reasoner
 import com.prayagi.netraassistant.actions.Result
-import com.prayagi.netraassistant.assistant.IntentParser
-import com.prayagi.netraassistant.assistant.Responder
 import com.prayagi.netraassistant.assistant.VoiceCommand
 import com.prayagi.netraassistant.commands.ActionLog
 import com.prayagi.netraassistant.commands.CommandExecutor
@@ -36,6 +35,11 @@ class HandsFreeService : Service() {
     private var misses = 0
     private var stopped = false
     private var pending: PhoneCommand? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        com.prayagi.netraassistant.CrashLog.install(this)
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -63,7 +67,7 @@ class HandsFreeService : Service() {
             .build()
         ServiceCompat.startForeground(this, 7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
 
-        val device = DeviceActions(applicationContext)
+        val reasoner = Reasoner(applicationContext)
         val executor = CommandExecutor(applicationContext)
         val e = VoiceEngine(applicationContext)
         engine = e
@@ -126,8 +130,8 @@ class HandsFreeService : Service() {
                 ask("${cmd.describe()}. Chalayen? Haan ya nahi boliye.")
                 return
             }
-            val reply = Responder.respondAll(persona, IntentParser.parseAll(q), device)
-            ask(reply)
+            HandsFree.state = HandsFree.State.ACTING
+            reasoner.answer(q) { reply -> if (!stopped) ask(reply) }
         }
 
         e.onResult = { raw ->
@@ -135,13 +139,56 @@ class HandsFreeService : Service() {
             handle(raw)
         }
         e.onGaveUp = {
-            misses++
-            if (!e.canListen() || misses > 30) {
-                HandsFree.lastStatus = "Stopped: voice Unavailable (${e.status})"
-                HandsFree.state = HandsFree.State.ERROR
-                shutdown()
-            } else {
-                main.postDelayed({ relisten() }, 1500)
+            val err = e.lastRecognizerError
+            val onlineOk = HandsFreePrefs(applicationContext).onlineVoice() && e.onlineAvailable()
+            // Fatal recognizer failures (not silence): network/audio/client/server/language errors.
+            val fatal = err in setOf(
+                SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+                SpeechRecognizer.ERROR_AUDIO, SpeechRecognizer.ERROR_CLIENT,
+                11 /* SERVER_DISCONNECTED */, 12 /* LANGUAGE_NOT_SUPPORTED */, 13 /* LANGUAGE_UNAVAILABLE */
+            )
+            when {
+                err == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
+                    HandsFree.lastStatus = "Stopped: microphone permission is off. Allow it in Permissions and tap the ring."
+                    ActionLog.add("VOICE: mic permission missing, hands-free stopped")
+                    HandsFree.state = HandsFree.State.ERROR
+                    shutdown()
+                }
+                !e.canListen() -> {
+                    HandsFree.lastStatus = "Stopped: voice Unavailable on this phone. Ring dabaiye aur online voice allow kijiye, ya Brain tab se."
+                    ActionLog.add("VOICE: no recognizer can start (offline Unavailable, online ${if (e.onlineAvailable()) "not allowed" else "missing"})")
+                    HandsFree.state = HandsFree.State.ERROR
+                    shutdown()
+                }
+                fatal && !e.preferOnline && onlineOk -> {
+                    e.preferOnline = true
+                    misses = 0
+                    HandsFree.lastStatus = "Offline voice fail (error $err), online voice try kar rahi hoon (aapne allow kiya hai)."
+                    ActionLog.add("VOICE: offline recognizer error $err, falling back to online voice")
+                    relisten()
+                }
+                fatal -> {
+                    misses++
+                    if (misses > 4) {
+                        HandsFree.lastStatus = "Stopped: voice fail ho raha hai (${e.status}). Online voice allow karke try karein (Brain tab)."
+                        ActionLog.add("VOICE: gave up after $misses tries, last recognizer error $err")
+                        HandsFree.state = HandsFree.State.ERROR
+                        shutdown()
+                    } else {
+                        main.postDelayed({ relisten() }, 1500)
+                    }
+                }
+                else -> {
+                    // Silence / no match: normal, keep listening.
+                    misses++
+                    if (misses > 30) {
+                        HandsFree.lastStatus = "Stopped: voice Unavailable (${e.status})"
+                        HandsFree.state = HandsFree.State.ERROR
+                        shutdown()
+                    } else {
+                        main.postDelayed({ relisten() }, 1500)
+                    }
+                }
             }
         }
         HandsFree.running = true

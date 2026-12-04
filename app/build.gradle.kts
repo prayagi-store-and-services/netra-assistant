@@ -13,8 +13,8 @@ android {
         applicationId = "com.prayagi.netraassistant"
         minSdk = 26
         targetSdk = 34
-        versionCode = 17
-        versionName = "0.7.1-beta.1"
+        versionCode = 20
+        versionName = "0.8.0-beta.3"
     }
 
     // Release signing: scaffold only. Reads keystore.properties if present
@@ -64,4 +64,5 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
