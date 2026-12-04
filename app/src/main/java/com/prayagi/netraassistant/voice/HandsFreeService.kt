@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.speech.SpeechRecognizer
 import androidx.core.app.ServiceCompat
 import com.prayagi.netraassistant.MainActivity
 import com.prayagi.netraassistant.assistant.Reasoner
