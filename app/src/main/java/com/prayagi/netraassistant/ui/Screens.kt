@@ -389,7 +389,7 @@ fun BrainScreen() {
     var facts by remember { mutableStateOf(memory.getFacts()) }
 
     Text("Brain: Gemini & Memory", fontSize = 18.sp)
-    Text("Apni Gemini API key yahan daaliye. Key aapke phone ki app storage me rehti hai (SharedPreferences, encrypted nahi). Jo sawaal phone par jawab nahi ho paate, unka text (numbers, Aadhaar, PAN, email masked) Gemini ko bheja jaata hai aur wahi key us call me lagti hai.", fontSize = 12.sp)
+    Text("Apni Gemini API key yahan daaliye. Key aapke phone par encrypted rehti hai (AES-GCM, Android Keystore ki key; wo key phone se bahar nahi jaati). Jo sawaal phone par jawab nahi ho paate, unka text (numbers, Aadhaar, PAN, email masked) Gemini ko bheja jaata hai aur wahi key us call me lagti hai.", fontSize = 12.sp)
 
     OutlinedTextField(
         value = keyInput,
@@ -491,9 +491,10 @@ fun PrivacyScreen() {
         Text("Voice is turned into text on this phone when the phone supports offline recognition. If it does not, voice shows Unavailable.")
         Text("Online voice is OFF unless you allow it in the dialog or the Brain tab. If allowed, what you say is sent as audio by the phone's speech service to Google's servers. This app stores no audio.")
         Text("When a question is not about battery, volume or a command, the text of that question (phone numbers, Aadhaar, PAN, email and long numbers masked) and your remembered facts go to Google Gemini with the key you saved. On the free Gemini tier Google may use this text to improve its products, so do not say private things to it.")
+        Text("Your Gemini key and the things you ask Netra One to remember are stored encrypted on this phone: AES-GCM, with a key that lives in the Android Keystore and never leaves it. Say sab bhool jao to delete every remembered fact.")
         Text("Hands-free listens continuously while it is on, but only speech that starts with \"Netra One\" or \"Netra\" is acted on (plus a bare haan/nahi while a command confirmation waits). Everything else is discarded by the recognizer and never saved.")
         Text("Spoken replies use the phone's text-to-speech engine. Other music or videos pause while the assistant speaks.")
-        Text("Messages are not saved after you close the app in this beta. Your hands-free on/off choice is the only setting kept on the phone.")
+        Text("Messages are not saved after you close the app. Kept on the phone: your hands-free on/off choice, the online-voice choice, the Gemini key and the facts you asked Netra One to remember (both encrypted).")
         Text("Commands (call, alarm, open app, search, SMS, Netra family bridge) run only after you confirm. Phone commands open the phone's own apps; a bridge command goes as an on-device broadcast only to the Netra family app you named, and that app then does its own work. The app sends nothing online for these commands.")
         Text("The command log lives only until you close the app.")
         Text("Any further cloud or AI step beyond Gemini and the online voice opt-in will show exactly what is sent and where, and will need your explicit opt-in.")
