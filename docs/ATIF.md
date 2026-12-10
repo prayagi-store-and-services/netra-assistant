@@ -9,6 +9,7 @@ ATIF v3.0 (Absolute Truth & Intelligence Framework) is the owner's permanent mas
 - Part 09: time-sensitive answers (battery, time left) are read live at ask time, not cached silently.
 - Part 14: offline recognition depends on the phone; online voice is a separate labelled opt-in. "Rough time left" is an estimate and is worded as one.
 - Part 16: everything on-device; no account, no server; the only permission is the microphone. Any future cloud step requires opt-in with exactly what is sent and where.
+  - OLD as of 2 Dec 2026: "the only permission is the microphone" was true before beta 1. Since the owner approved the beta 1 scope addendum (Q24 = 1, 2 Dec 2026) the app also holds INTERNET (Gemini text only), POST_NOTIFICATIONS, FOREGROUND_SERVICE_MICROPHONE and SET_ALARM. No contacts, location, storage or accessibility. The opt-in rule still holds: online voice is a separate labelled opt-in and the Gemini text path is described in the Privacy tab.
 - Part 17, 20: confirm-before-act (haan/nahi) for anything that changes something.
 
 ## Data this app shows/speaks, and its status

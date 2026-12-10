@@ -355,6 +355,18 @@ fun HomeScreen() {
 @Composable
 fun LogScreen() {
     val lctx = LocalContext.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var copied by remember { mutableStateOf(false) }
+    // Rebuilt on every recomposition so it shows the latest state when he taps Copy.
+    val diag = com.prayagi.netraassistant.voice.VoiceDiagnostics.text(lctx)
+    Text("Voice diagnostics (agar voice na chale to Copy dabaiye aur message me paste kar dijiye):", fontSize = 14.sp)
+    Text(diag, fontSize = 10.sp)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = {
+            clipboard.setText(androidx.compose.ui.text.AnnotatedString(diag))
+            copied = true
+        }) { Text(if (copied) "Copied" else "Copy diagnostics") }
+    }
     var crash by remember { mutableStateOf(com.prayagi.netraassistant.CrashLog.read(lctx)) }
     crash?.let {
         Text("Last crash (saved on this phone only):", fontSize = 14.sp)
