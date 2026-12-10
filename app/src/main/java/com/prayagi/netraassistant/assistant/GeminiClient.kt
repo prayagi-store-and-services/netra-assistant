@@ -30,7 +30,7 @@ class GeminiClient(context: Context) {
         val fullText = "${contextInfo}User question: $maskedPrompt\nAnswer helpfully and concisely in the same language as the question, following the persona of Netra One (warm, direct, Hindi female assistant)."
 
         try {
-            val urlStr = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$apiKey"
+            val urlStr = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$apiKey"
             val url = URL(urlStr)
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"

@@ -241,6 +241,8 @@ fun HomeScreen() {
         HandsFree.running -> HandsFree.state
         engine.speaking -> HandsFree.State.ACTING
         engine.listening -> HandsFree.State.LISTENING
+        // Service died on an error: show it red instead of a plain "Mic band hai".
+        HandsFree.state == HandsFree.State.ERROR -> HandsFree.State.ERROR
         else -> HandsFree.State.OFF
     }
 
@@ -249,9 +251,23 @@ fun HomeScreen() {
             HandsFree.running -> ctx.startService(Intent(ctx, HandsFreeService::class.java).setAction(HandsFreeService.ACTION_STOP)).also { prefs.setEnabled(false) }
             !hasMic -> micLauncher.launch(Manifest.permission.RECORD_AUDIO)
             engine.listening -> engine.stopListening()
+            // After a service error, a tap retries hands-free (or offers online voice).
+            HandsFree.state == HandsFree.State.ERROR && engine.canListen() -> { HandsFree.state = HandsFree.State.OFF; startHandsFree() }
+            HandsFree.state == HandsFree.State.ERROR && engine.onlineAvailable() -> { HandsFree.state = HandsFree.State.OFF; showOptIn = true }
             engine.canListen() -> engine.startListening()
             engine.onlineAvailable() -> showOptIn = true
             else -> engine.status = "Voice: Unavailable (is phone par speech recognizer nahi). Type instead."
+        }
+    }
+
+    // Auto-offer online voice ONCE when the mic cannot start any other way: hands-free could not
+    // start, or the service died with an error, while an online recognizer exists and the user
+    // never answered the dialog. The dialog itself stays the explicit opt-in.
+    LaunchedEffect(hasMic, HandsFree.state) {
+        val micCannotStart = !engine.canListen() || HandsFree.state == HandsFree.State.ERROR
+        if (hasMic && micCannotStart && !HandsFree.running && engine.onlineAvailable() && !prefs.onlineVoice() && !prefs.optInAsked()) {
+            prefs.setOptInAsked(true)
+            showOptIn = true
         }
     }
 
@@ -261,13 +277,13 @@ fun HomeScreen() {
             title = { Text("Use online voice?") },
             text = {
                 Text(
-                    "Offline voice is Unavailable on this phone.\n\n" +
+                    "Offline voice is Unavailable or failing on this phone.\n\n" +
                         "If you allow online voice, the audio of what you say is sent by this phone's speech service to Google's servers to turn it into text. " +
-                        "This app itself has no internet access and stores no audio. This choice lasts until you close the app."
+                        "This app stores no audio. Your choice is remembered; you can switch it off in the Brain tab."
                 )
             },
             confirmButton = {
-                TextButton(onClick = { showOptIn = false; engine.onlineOptIn = true; engine.startListening() }) { Text("Allow online voice") }
+                TextButton(onClick = { showOptIn = false; prefs.setOnlineVoice(true); engine.onlineOptIn = true; prefs.setEnabled(true); startHandsFree() }) { Text("Allow online voice") }
             },
             dismissButton = { TextButton(onClick = { showOptIn = false }) { Text("Keep it off") } }
         )
@@ -277,7 +293,9 @@ fun HomeScreen() {
         StatusRing(ring) { onRingTap() }
         Text(ringText(ring), fontSize = 16.sp)
         Text(
-            if (HandsFree.running) HandsFree.transcript.ifBlank { HandsFree.lastStatus } else engine.status,
+            if (HandsFree.running) HandsFree.transcript.ifBlank { HandsFree.lastStatus }
+            else if (HandsFree.state == HandsFree.State.ERROR) HandsFree.lastStatus
+            else engine.status,
             fontSize = 13.sp
         )
     }
@@ -371,7 +389,7 @@ fun BrainScreen() {
     var facts by remember { mutableStateOf(memory.getFacts()) }
 
     Text("Brain: Gemini & Memory", fontSize = 18.sp)
-    Text("Apni Gemini API key yahan daaliye. Key sirf aapke phone par encrypted (SharedPreferences) rehti hai, kahin nahi bhejte.", fontSize = 12.sp)
+    Text("Apni Gemini API key yahan daaliye. Key aapke phone ki app storage me rehti hai (SharedPreferences, encrypted nahi). Jo sawaal phone par jawab nahi ho paate, unka text (numbers, Aadhaar, PAN, email masked) Gemini ko bheja jaata hai aur wahi key us call me lagti hai.", fontSize = 12.sp)
 
     OutlinedTextField(
         value = keyInput,
@@ -387,6 +405,13 @@ fun BrainScreen() {
     }
     if (savedKeyMsg.isNotEmpty()) {
         Text(savedKeyMsg, color = Color(0xFF66BB6A), fontSize = 13.sp)
+    }
+
+    val vprefs = remember { HandsFreePrefs(ctx) }
+    var online by remember { mutableStateOf(vprefs.onlineVoice()) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("Online voice (audio phone ke online speech service ko jaata hai)", fontSize = 13.sp)
+        Switch(checked = online, onCheckedChange = { online = it; vprefs.setOnlineVoice(it) })
     }
 
     Text("Saved Memory Facts (max 50):", fontSize = 16.sp)
@@ -423,8 +448,7 @@ fun LogScreen() {
     Button(onClick = {
         val diag = buildString {
             appendln("--- Netra One Diagnostics ---")
-            appendln("Action Log:")
-            ActionLog.entries.forEach { appendln("${it.time} - ${it.line}") }
+            appendln(com.prayagi.netraassistant.voice.VoiceDiagnostics.text(ctx))
         }
         val clip = android.content.ClipData.newPlainText("Netra Diagnostics", diag)
         clipboard.setPrimaryClip(clip)
@@ -456,7 +480,7 @@ fun PermissionsScreen() {
         Text("Volume: uses the media volume controls. Why: to read or step volume.")
         Text("Brightness: read-only. Why: to report current brightness. Changing it needs a Settings permission that is not requested yet (Unavailable).")
         Text("Alarms (SET_ALARM): lets the clock app set an alarm you dictate. Granted at install, no prompt.")
-        Text("Not requested: internet, contacts, location, storage, accessibility.")
+        Text("Internet: used only for the Gemini text answer, with numbers, Aadhaar, PAN and email masked before sending. Not requested: contacts, location, storage, accessibility.")
     }
 }
 
@@ -465,12 +489,13 @@ fun PrivacyScreen() {
     Text("Privacy", fontSize = 18.sp)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Voice is turned into text on this phone when the phone supports offline recognition. If it does not, voice shows Unavailable.")
-        Text("Online voice is OFF unless you allow it in the dialog. If allowed, what you say is sent as audio by the phone's speech service to Google's servers. This app itself has no internet permission and sends nothing.")
+        Text("Online voice is OFF unless you allow it in the dialog or the Brain tab. If allowed, what you say is sent as audio by the phone's speech service to Google's servers. This app stores no audio.")
+        Text("When a question is not about battery, volume or a command, the text of that question (phone numbers, Aadhaar, PAN, email and long numbers masked) and your remembered facts go to Google Gemini with the key you saved. On the free Gemini tier Google may use this text to improve its products, so do not say private things to it.")
         Text("Hands-free listens continuously while it is on, but only speech that starts with \"Netra One\" or \"Netra\" is acted on (plus a bare haan/nahi while a command confirmation waits). Everything else is discarded by the recognizer and never saved.")
         Text("Spoken replies use the phone's text-to-speech engine. Other music or videos pause while the assistant speaks.")
         Text("Messages are not saved after you close the app in this beta. Your hands-free on/off choice is the only setting kept on the phone.")
-        Text("Commands (call, alarm, open app, search, SMS, Netra family bridge) run only after you confirm. Phone commands open the phone's own apps; a bridge command goes as an on-device broadcast only to the Netra family app you named, and that app then does its own work. Netra One has no internet permission and sends nothing online.")
+        Text("Commands (call, alarm, open app, search, SMS, Netra family bridge) run only after you confirm. Phone commands open the phone's own apps; a bridge command goes as an on-device broadcast only to the Netra family app you named, and that app then does its own work. The app sends nothing online for these commands.")
         Text("The command log lives only until you close the app.")
-        Text("Any future cloud or AI step that sends data will show exactly what is sent and where, and will need your explicit opt-in.")
+        Text("Any further cloud or AI step beyond Gemini and the online voice opt-in will show exactly what is sent and where, and will need your explicit opt-in.")
     }
 }
