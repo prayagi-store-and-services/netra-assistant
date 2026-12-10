@@ -4,10 +4,10 @@ import android.content.Context
 import org.json.JSONArray
 
 class MemoryManager(context: Context) {
-    private val prefs = context.getSharedPreferences("netra_memory_prefs", Context.MODE_PRIVATE)
+    private val store = SecurePrefs(context, "netra_memory_prefs")
 
     fun getFacts(): List<String> {
-        val jsonStr = prefs.getString("facts_list", "[]") ?: "[]"
+        val jsonStr = store.get("facts_list") ?: "[]"
         val list = mutableListOf<String>()
         try {
             val arr = JSONArray(jsonStr)
@@ -39,12 +39,12 @@ class MemoryManager(context: Context) {
     }
 
     fun clearFacts() {
-        prefs.edit().remove("facts_list").apply()
+        store.remove("facts_list")
     }
 
     private fun saveList(list: List<String>) {
         val arr = JSONArray()
         list.forEach { arr.put(it) }
-        prefs.edit().putString("facts_list", arr.toString()).apply()
+        store.put("facts_list", arr.toString())
     }
 }

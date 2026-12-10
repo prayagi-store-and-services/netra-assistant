@@ -11,10 +11,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class GeminiClient(context: Context) {
-    private val prefs = context.getSharedPreferences("netra_brain_prefs", Context.MODE_PRIVATE)
+    private val store = SecurePrefs(context, "netra_brain_prefs")
 
-    fun getKey(): String = prefs.getString("gemini_key", "") ?: ""
-    fun setKey(key: String) { prefs.edit().putString("gemini_key", key.trim()).apply() }
+    fun getKey(): String = store.get("gemini_key") ?: ""
+    fun setKey(key: String) { store.put("gemini_key", key.trim()) }
 
     suspend fun askGemini(prompt: String, memoryFacts: List<String>): String = withContext(Dispatchers.IO) {
         val apiKey = getKey()

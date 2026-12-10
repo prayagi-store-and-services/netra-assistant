@@ -2,6 +2,12 @@
 
 Newest first. Failures and NOT VERIFIED items first, per the owner's 9 Nov 2026 rule.
 
+## 10 Dec 2026 (encryption PR)
+
+- FIXED: the Gemini API key and the remembered facts are now stored AES-GCM encrypted with a key held in the Android Keystore (SecurePrefs.kt). Before this PR they were plain text in SharedPreferences, which the approved beta 1 scope did not allow. Values written by earlier builds are migrated on first read.
+- VERIFIED (code read): the encryption key never leaves the Keystore; only the ciphertext and IV are written to SharedPreferences.
+- NOT VERIFIED: no build of this has been run on a real phone, so the Keystore path (key generation, decrypt after restart) is untested on a device.
+
 ## 10 Dec 2026 (port PR: voice fix + diagnostics on main)
 
 - NOT VERIFIED: physical-device voice test. No build has been run on a real phone; the owner's "Mic band hai" cause is still a hypothesis (no offline speech recognition on the realme 9 Pro 5G).
