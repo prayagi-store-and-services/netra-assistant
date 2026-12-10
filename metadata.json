@@ -1,0 +1,6 @@
+{
+  "name": "Netra Assistant",
+  "description": "An AI assistant app for hands-free device control and voice commands",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

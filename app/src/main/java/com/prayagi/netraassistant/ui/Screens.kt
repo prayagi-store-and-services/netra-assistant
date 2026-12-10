@@ -56,6 +56,10 @@ import com.prayagi.netraassistant.voice.HandsFree
 import com.prayagi.netraassistant.voice.HandsFreePrefs
 import com.prayagi.netraassistant.voice.HandsFreeService
 import com.prayagi.netraassistant.voice.VoiceEngine
+import com.prayagi.netraassistant.assistant.GeminiClient
+import com.prayagi.netraassistant.assistant.MemoryManager
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 private data class Msg(val fromUser: Boolean, val text: String)
 
@@ -103,6 +107,9 @@ fun HomeScreen() {
     val executor = remember { CommandExecutor(ctx.applicationContext) }
     val engine = remember { VoiceEngine(ctx.applicationContext) }
     val prefs = remember { HandsFreePrefs(ctx) }
+    val scope = rememberCoroutineScope()
+    val gemini = remember { GeminiClient(ctx.applicationContext) }
+    val memory = remember { MemoryManager(ctx.applicationContext) }
     DisposableEffect(Unit) { onDispose { engine.shutdown() } }
     val persona = Persona.NETRA_ONE
     var input by remember { mutableStateOf("") }
@@ -168,9 +175,42 @@ fun HomeScreen() {
             speakThen(line)
             return
         }
+
+        if (low.contains("yaad rakho") || low.contains("remember that")) {
+            val fact = q.replace(Regex("(?i)yaad rakho ki|yaad rakho|remember that"), "").trim()
+            memory.addFact(fact)
+            val line = "Yaad rakh liya hai: $fact"
+            log.add(Msg(false, line))
+            speakThen(line)
+            return
+        }
+        if (low == "kya yaad hai" || low == "what do you remember") {
+            val facts = memory.getFacts()
+            val line = if (facts.isEmpty()) "Kuch yaad nahi hai." else "Mujhe yeh yaad hai:\n" + facts.joinToString("\n") { "- $it" }
+            log.add(Msg(false, line))
+            speakThen(line)
+            return
+        }
+        if (low == "sab bhool jao" || low == "forget everything") {
+            memory.clearFacts()
+            val line = "Sab bhool gaya."
+            log.add(Msg(false, line))
+            speakThen(line)
+            return
+        }
+
         val reply = Responder.respondAll(p, IntentParser.parseAll(q), device)
-        log.add(Msg(false, reply))
-        speakThen(reply)
+        if (!reply.contains("Maaf kijiye, abhi main sirf battery")) {
+            log.add(Msg(false, reply))
+            speakThen(reply)
+        } else {
+            log.add(Msg(false, "Gemini se poochh raha hoon..."))
+            scope.launch {
+                val geminiReply = gemini.askGemini(q, memory.getFacts())
+                log.add(Msg(false, geminiReply))
+                speakThen(geminiReply)
+            }
+        }
     }
     SideEffect { engine.onResult = { handle(it) } }
 
@@ -322,8 +362,80 @@ fun HomeScreen() {
 }
 
 @Composable
+fun BrainScreen() {
+    val ctx = LocalContext.current
+    val gemini = remember { GeminiClient(ctx.applicationContext) }
+    val memory = remember { MemoryManager(ctx.applicationContext) }
+    var keyInput by remember { mutableStateOf(gemini.getKey()) }
+    var savedKeyMsg by remember { mutableStateOf("") }
+    var facts by remember { mutableStateOf(memory.getFacts()) }
+
+    Text("Brain: Gemini & Memory", fontSize = 18.sp)
+    Text("Apni Gemini API key yahan daaliye. Key sirf aapke phone par encrypted (SharedPreferences) rehti hai, kahin nahi bhejte.", fontSize = 12.sp)
+
+    OutlinedTextField(
+        value = keyInput,
+        onValueChange = { keyInput = it },
+        label = { Text("Gemini API Key") },
+        modifier = Modifier.fillMaxWidth()
+    )
+    Button(onClick = {
+        gemini.setKey(keyInput)
+        savedKeyMsg = "Gemini key save ho gayi hai!"
+    }) {
+        Text("Save Gemini Key")
+    }
+    if (savedKeyMsg.isNotEmpty()) {
+        Text(savedKeyMsg, color = Color(0xFF66BB6A), fontSize = 13.sp)
+    }
+
+    Text("Saved Memory Facts (max 50):", fontSize = 16.sp)
+    if (facts.isEmpty()) {
+        Text("Abhi koi fact yaad nahi rakha hai. Boliye: \"Yaad rakho ki...\"", fontSize = 12.sp)
+    } else {
+        facts.forEachIndexed { idx, fact ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("${idx + 1}. $fact", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    memory.removeFact(idx)
+                    facts = memory.getFacts()
+                }) {
+                    Text("Delete", color = Color(0xFFEF5350))
+                }
+            }
+        }
+        OutlinedButton(onClick = {
+            memory.clearFacts()
+            facts = memory.getFacts()
+        }) {
+            Text("Sab bhool jao (Clear All)")
+        }
+    }
+}
+
+@Composable
 fun LogScreen() {
-    Text("Command Log", fontSize = 18.sp)
+    val ctx = LocalContext.current
+    val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    var copiedMsg by remember { mutableStateOf("") }
+
+    Text("Command Log & Diagnostics", fontSize = 18.sp)
+    Button(onClick = {
+        val diag = buildString {
+            appendln("--- Netra One Diagnostics ---")
+            appendln("Action Log:")
+            ActionLog.entries.forEach { appendln("${it.time} - ${it.line}") }
+        }
+        val clip = android.content.ClipData.newPlainText("Netra Diagnostics", diag)
+        clipboard.setPrimaryClip(clip)
+        copiedMsg = "Diagnostics clipboard par copy ho gaye!"
+    }) {
+        Text("Copy diagnostics")
+    }
+    if (copiedMsg.isNotEmpty()) {
+        Text(copiedMsg, color = Color(0xFF66BB6A), fontSize = 13.sp)
+    }
+
     if (ActionLog.entries.isEmpty()) {
         Text("Abhi tak koi command nahi chala. Commands: call, alarm, app kholo, search, SMS, Netra family bridge - har ek pehle aapki haan maangega.")
     }
